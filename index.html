@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de metas financieras</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f9f8f5;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.09);
+    --border-md: rgba(0,0,0,0.15);
+    --text: #1a1a1a;
+    --text-muted: #666;
+    --text-hint: #999;
+    --blue: #1a6edb;
+    --blue-bg: #e8f1fd;
+    --blue-text: #0e4a9e;
+    --green: #1a9e6e;
+    --green-bg: #e6f7f1;
+    --green-text: #0e6b49;
+    --amber-bg: #fef3e2;
+    --amber-text: #92540a;
+    --red: #d94040;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131313;
+      --surface: #1e1e1e;
+      --border: rgba(255,255,255,0.08);
+      --border-md: rgba(255,255,255,0.14);
+      --text: #f0f0f0;
+      --text-muted: #aaa;
+      --text-hint: #666;
+      --blue: #4d94f0;
+      --blue-bg: #0d2a52;
+      --blue-text: #8dbef7;
+      --green: #3dbf8a;
+      --green-bg: #0a2e1f;
+      --green-text: #5dd4a0;
+      --amber-bg: #2a1e07;
+      --amber-text: #f0a83a;
+      --red: #f06060;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0 0 3rem;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-mark {
+    width: 34px; height: 34px;
+    background: var(--blue);
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .logo-mark svg { width: 18px; height: 18px; fill: white; }
+  .logo-text { font-size: 15px; font-weight: 600; color: var(--text); }
+  .logo-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+
+  .container { max-width: 680px; margin: 0 auto; padding: 0 1rem; }
+
+  .hero { padding: 2rem 0 0.5rem; }
+  .hero h1 { font-size: clamp(22px, 5vw, 30px); font-weight: 700; letter-spacing: -0.5px; margin-bottom: 6px; }
+  .hero p { font-size: 14px; color: var(--text-muted); line-height: 1.6; }
+
+  .currency-bar {
+    display: flex; gap: 6px; margin: 1.5rem 0 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    width: fit-content;
+  }
+  .cbtn {
+    font-size: 13px; font-weight: 500; padding: 6px 20px;
+    border-radius: 7px; border: none; cursor: pointer;
+    background: transparent; color: var(--text-muted);
+    transition: all 0.15s;
+  }
+  .cbtn.active { background: var(--blue); color: white; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-top: 1rem;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--text-hint); margin-bottom: 1.1rem;
+  }
+
+  .ctrl { margin-bottom: 1.25rem; }
+  .ctrl:last-child { margin-bottom: 0; }
+  .ctrl-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .ctrl-name { font-size: 13px; color: var(--text-muted); }
+  .ctrl-val { font-size: 14px; font-weight: 600; color: var(--text); }
+  .ctrl-hint { font-size: 11px; color: var(--text-hint); margin-top: 5px; }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px;
+    background: var(--border-md); border-radius: 2px; outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--blue); border: 2px solid var(--surface);
+    box-shadow: 0 0 0 1.5px var(--blue);
+    cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--blue); border: 2px solid var(--surface);
+    cursor: pointer;
+  }
+
+  .benchmarks {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+  }
+  .bmark {
+    font-size: 11px; padding: 3px 9px;
+    border-radius: 20px; cursor: pointer;
+    background: var(--blue-bg); color: var(--blue-text);
+    border: none; transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+  .bmark:hover { opacity: 0.75; }
+  .bmark.green { background: var(--green-bg); color: var(--green-text); }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px; margin-top: 1rem;
+  }
+  .metric {
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 0.875rem;
+    border: 1px solid var(--border);
+  }
+  .metric-label { font-size: 11px; color: var(--text-hint); margin-bottom: 5px; }
+  .metric-value { font-size: 18px; font-weight: 700; color: var(--text); line-height: 1.2; }
+  .metric-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .metric.highlight { background: var(--blue-bg); border-color: transparent; }
+  .metric.highlight .metric-value { color: var(--blue-text); }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 500; padding: 5px 12px;
+    border-radius: 20px; margin-top: 1rem;
+  }
+  .status-badge.ok { background: var(--green-bg); color: var(--green-text); }
+  .status-badge.warn { background: var(--amber-bg); color: var(--amber-text); }
+  .status-badge svg { width: 13px; height: 13px; fill: currentColor; }
+
+  .progress-section { margin-top: 1.25rem; }
+  .progress-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+  .progress-header span:first-child { color: var(--text-muted); }
+  .progress-header span:last-child { font-weight: 600; color: var(--text); }
+  .progress-track { height: 7px; background: var(--border-md); border-radius: 4px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 4px; background: var(--blue); transition: width 0.4s ease; }
+  .progress-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-hint); margin-top: 4px; }
+
+  .chart-section { margin-top: 1rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+
+  .chart-wrap { position: relative; width: 100%; height: 260px; }
+
+  .insight {
+    margin-top: 1rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.875rem 1rem;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .insight strong { color: var(--text); font-weight: 600; }
+
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-hint);
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">
+    <svg viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 4.5V10a1 1 0 01-.293.707l-2.5 2.5a1 1 0 01-1.414-1.414L9 9.586V6.5a1 1 0 012 0z"/></svg>
+  </div>
+  <div>
+    <div class="logo-text">Calculadora de metas</div>
+    <div class="logo-sub">Simulá tu crecimiento financiero</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="hero">
+    <h1>¿Cuándo llegás a tu meta?</h1>
+    <p>Mové los controles para ver cómo el tiempo, la tasa y tus aportes impactan en el crecimiento de tu capital.</p>
+    <div class="currency-bar">
+      <button class="cbtn active" id="btn-usd" onclick="setCurrency('USD')">🇺🇸 USD</button>
+      <button class="cbtn" id="btn-ars" onclick="setCurrency('ARS')">🇦🇷 ARS</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Capital</div>
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <span class="ctrl-name">Capital inicial</span>
+        <span class="ctrl-val" id="out-inicial">U$D 0</span>
+      </div>
+      <input type="range" id="sl-inicial" min="0" max="200" step="1" value="0" oninput="update()">
+      <div class="ctrl-hint">Lo que ya tenés ahorrado hoy para poner a trabajar.</div>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <span class="ctrl-name">Aporte mensual</span>
+        <span class="ctrl-val" id="out-aporte">U$D 500</span>
+      </div>
+      <input type="range" id="sl-aporte" min="1" max="500" step="1" value="50" oninput="update()">
+      <div class="ctrl-hint">Cuánto sumás cada mes. La constancia es el motor del interés compuesto.</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Meta y rendimiento</div>
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <span class="ctrl-name">Capital objetivo</span>
+        <span class="ctrl-val" id="out-meta">U$D 50.000</span>
+      </div>
+      <input type="range" id="sl-meta" min="1" max="500" step="1" value="50" oninput="update()">
+      <div class="ctrl-hint">¿A qué número querés llegar?</div>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <span class="ctrl-name">Tasa de retorno anual</span>
+        <span class="ctrl-val" id="out-tasa">10%</span>
+      </div>
+      <input type="range" id="sl-tasa" min="1" max="60" step="1" value="10" oninput="update()">
+      <div class="ctrl-hint" id="hint-tasa">Rendimiento anual esperado de tu inversión.</div>
+      <div class="benchmarks" id="benchmarks-usd">
+        <button class="bmark" onclick="setTasa(8)">Caja de ahorro USD ~8%</button>
+        <button class="bmark" onclick="setTasa(10)">S&amp;P 500 histórico ~10%</button>
+        <button class="bmark" onclick="setTasa(15)">Portafolio agresivo ~15%</button>
+        <button class="bmark green" onclick="setTasa(6)">Bonos conservadores ~6%</button>
+      </div>
+      <div class="benchmarks" id="benchmarks-ars" style="display:none">
+        <button class="bmark" onclick="setTasa(80)">FCI money market ~80%</button>
+        <button class="bmark" onclick="setTasa(100)">FCI renta fija ~100%</button>
+        <button class="bmark" onclick="setTasa(120)">Plazo fijo ~120%</button>
+        <button class="bmark green" onclick="setTasa(60)">Cuenta remunerada ~60%</button>
+      </div>
+    </div>
+
+    <div class="ctrl">
+      <div class="ctrl-top">
+        <span class="ctrl-name">Horizonte de tiempo</span>
+        <span class="ctrl-val" id="out-años">10 años</span>
+      </div>
+      <input type="range" id="sl-años" min="1" max="30" step="1" value="10" oninput="update()">
+      <div class="ctrl-hint">Cuántos años querés proyectar. A más tiempo, más poderoso el interés compuesto.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:1rem;">
+    <div class="card-title">Resultado</div>
+
+    <div class="metrics">
+      <div class="metric highlight">
+        <div class="metric-label">Capital al final</div>
+        <div class="metric-value" id="m-final">—</div>
+        <div class="metric-sub" id="m-final-sub">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Total invertido</div>
+        <div class="metric-value" id="m-aportado">—</div>
+        <div class="metric-sub">inicial + aportes</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Ganado por intereses</div>
+        <div class="metric-value" id="m-intereses">—</div>
+        <div class="metric-sub" id="m-int-pct">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Tiempo para la meta</div>
+        <div class="metric-value" id="m-tiempo">—</div>
+        <div class="metric-sub" id="m-tiempo-sub">—</div>
+      </div>
+    </div>
+
+    <div id="status-badge" class="status-badge ok">
+      <svg viewBox="0 0 20 20"><path d="M16.707 5.293a1 1 0 00-1.414 0L8 12.586 4.707 9.293a1 1 0 00-1.414 1.414l4 4a1 1 0 001.414 0l8-8a1 1 0 000-1.414z"/></svg>
+      <span id="status-text">Meta alcanzable</span>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-header">
+        <span>Progreso proyectado hacia la meta</span>
+        <span id="pct-label">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+      <div class="progress-labels">
+        <span id="prog-left">$0</span>
+        <span id="prog-right">—</span>
+      </div>
+    </div>
+
+    <div class="insight" id="insight-box"></div>
+  </div>
+
+  <div class="card chart-section">
+    <div class="card-title">Curva de crecimiento</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#1a6edb"></div>Capital total</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1a9e6e;border-radius:0"></div>Capital invertido</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#d94040;border-radius:0"></div>Meta</div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart" role="img" aria-label="Curva de crecimiento del capital en el tiempo comparado con la meta objetivo"></canvas>
+    </div>
+  </div>
+
+  <footer>
+    Esta calculadora es solo orientativa. Los rendimientos pasados no garantizan resultados futuros.<br>
+    Consultá siempre con un asesor financiero antes de tomar decisiones de inversión.
+  </footer>
+
+</div>
+
+<script>
+let currency = 'USD';
+let chartInst = null;
+
+function setCurrency(c) {
+  currency = c;
+  document.getElementById('btn-usd').classList.toggle('active', c === 'USD');
+  document.getElementById('btn-ars').classList.toggle('active', c === 'ARS');
+  document.getElementById('benchmarks-usd').style.display = c === 'USD' ? 'flex' : 'none';
+  document.getElementById('benchmarks-ars').style.display = c === 'ARS' ? 'flex' : 'none';
+  if (c === 'ARS') {
+    document.getElementById('sl-tasa').value = 100;
+    document.getElementById('sl-meta').value = 50;
+  } else {
+    document.getElementById('sl-tasa').value = 10;
+    document.getElementById('sl-meta').value = 50;
+  }
+  update();
+}
+
+function setTasa(v) {
+  document.getElementById('sl-tasa').value = v;
+  update();
+}
+
+function fmtShort(v) {
+  if (currency === 'USD') {
+    if (v >= 1000000) return 'U$D ' + (v/1000000).toFixed(1) + 'M';
+    if (v >= 1000) return 'U$D ' + (v/1000).toFixed(0) + 'k';
+    return 'U$D ' + Math.round(v);
+  } else {
+    if (v >= 1000000000) return '$' + (v/1000000000).toFixed(1) + 'B';
+    if (v >= 1000000) return '$' + (v/1000000).toFixed(1) + 'M';
+    if (v >= 1000) return '$' + (v/1000).toFixed(0) + 'k';
+    return '$' + Math.round(v);
+  }
+}
+
+function fmtFull(v) {
+  const sym = currency === 'USD' ? 'U$D ' : '$';
+  return sym + Math.round(v).toLocaleString('es-AR');
+}
+
+function getParams() {
+  const inicialK = parseInt(document.getElementById('sl-inicial').value);
+  const aporteK  = parseInt(document.getElementById('sl-aporte').value);
+  const metaK    = parseInt(document.getElementById('sl-meta').value);
+  const tasa     = parseInt(document.getElementById('sl-tasa').value);
+  const años     = parseInt(document.getElementById('sl-años').value);
+  const mUSD = 1000, aUSD = 100;
+  const mARS = 1000000, aARS = 10000;
+  return {
+    inicial: currency === 'USD' ? inicialK * mUSD : inicialK * mARS,
+    aporte:  currency === 'USD' ? aporteK  * aUSD : aporteK  * aARS,
+    meta:    currency === 'USD' ? metaK    * mUSD : metaK    * mARS,
+    tasa, años
+  };
+}
+
+function update() {
+  const { inicial, aporte, meta, tasa, años } = getParams();
+  const r = tasa / 100 / 12;
+
+  document.getElementById('out-inicial').textContent = fmtFull(inicial);
+  document.getElementById('out-aporte').textContent  = fmtFull(aporte);
+  document.getElementById('out-meta').textContent    = fmtFull(meta);
+  document.getElementById('out-tasa').textContent    = tasa + '%';
+  document.getElementById('out-años').textContent    = años + ' año' + (años > 1 ? 's' : '');
+  document.getElementById('prog-left').textContent   = fmtShort(inicial);
+  document.getElementById('prog-right').textContent  = fmtFull(meta);
+
+  const labels = [], dataTotal = [], dataInvertido = [];
+  let capital = inicial, mesesMeta = null;
+
+  for (let m = 0; m <= años * 12; m++) {
+    if (m > 0) capital = capital * (1 + r) + aporte;
+    const totalInv = inicial + aporte * m;
+    if (m % 12 === 0) {
+      labels.push('Año ' + (m / 12));
+      dataTotal.push(Math.round(capital));
+      dataInvertido.push(Math.round(totalInv));
+    }
+    if (mesesMeta === null && capital >= meta) mesesMeta = m;
+  }
+
+  const finalCap     = dataTotal[dataTotal.length - 1];
+  const totalInv     = inicial + aporte * años * 12;
+  const intereses    = Math.max(0, finalCap - totalInv);
+  const intPct       = totalInv > 0 ? Math.round(intereses / totalInv * 100) : 0;
+  const progPct      = Math.min(100, Math.round(finalCap / meta * 100));
+
+  document.getElementById('m-final').textContent     = fmtShort(finalCap);
+  document.getElementById('m-final-sub').textContent = finalCap >= meta
+    ? 'Meta superada'
+    : fmtShort(meta - finalCap) + ' por debajo';
+  document.getElementById('m-aportado').textContent  = fmtShort(totalInv);
+  document.getElementById('m-intereses').textContent = fmtShort(intereses);
+  document.getElementById('m-int-pct').textContent   = intPct + '% sobre lo invertido';
+
+  if (mesesMeta !== null) {
+    const aM = Math.floor(mesesMeta / 12), mR = mesesMeta % 12;
+    document.getElementById('m-tiempo').textContent     = aM > 0 ? aM + 'a ' + (mR ? mR + 'm' : '') : mR + ' meses';
+    document.getElementById('m-tiempo-sub').textContent = 'dentro del horizonte';
+    const badge = document.getElementById('status-badge');
+    badge.className = 'status-badge ok';
+    badge.innerHTML = '<svg viewBox="0 0 20 20" style="width:13px;height:13px;fill:currentColor"><path d="M16.707 5.293a1 1 0 00-1.414 0L8 12.586 4.707 9.293a1 1 0 00-1.414 1.414l4 4a1 1 0 001.414 0l8-8a1 1 0 000-1.414z"/></svg><span>Meta alcanzable en ' + (aM > 0 ? aM + ' año' + (aM > 1 ? 's' : '') : mR + ' meses') + '</span>';
+  } else {
+    document.getElementById('m-tiempo').textContent     = '+ ' + años + 'a';
+    document.getElementById('m-tiempo-sub').textContent = 'más allá del horizonte';
+    const badge = document.getElementById('status-badge');
+    badge.className = 'status-badge warn';
+    badge.innerHTML = '<svg viewBox="0 0 20 20" style="width:13px;height:13px;fill:currentColor"><path d="M10 2a1 1 0 01.894.553l7 14A1 1 0 0117 18H3a1 1 0 01-.894-1.447l7-14A1 1 0 0110 2zm0 5a1 1 0 00-1 1v3a1 1 0 002 0V8a1 1 0 00-1-1zm0 7a1 1 0 100 2 1 1 0 000-2z"/></svg><span>Meta fuera del horizonte elegido</span>';
+  }
+
+  document.getElementById('prog-fill').style.width  = progPct + '%';
+  document.getElementById('pct-label').textContent  = progPct + '%';
+
+  const multiplo = finalCap > 0 && totalInv > 0 ? (finalCap / totalInv).toFixed(1) : '—';
+  const porIntereses = finalCap > 0 ? Math.round(intereses / finalCap * 100) : 0;
+  document.getElementById('insight-box').innerHTML =
+    'Con esta configuración, cada peso que invertís se convierte en <strong>' + multiplo + 'x</strong> al final del período. ' +
+    'El <strong>' + porIntereses + '%</strong> del capital final proviene del interés compuesto — ' +
+    (porIntereses > 50
+      ? 'el dinero trabaja más que vos.'
+      : 'los aportes dominan; extender el horizonte potencia más el crecimiento.');
+
+  const metaLine = new Array(labels.length).fill(meta);
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+  const tickColor = isDark ? '#666' : '#aaa';
+
+  if (chartInst) {
+    chartInst.data.labels = labels;
+    chartInst.data.datasets[0].data = dataTotal;
+    chartInst.data.datasets[1].data = dataInvertido;
+    chartInst.data.datasets[2].data = metaLine;
+    chartInst.update('none');
+  } else {
+    chartInst = new Chart(document.getElementById('chart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Capital total', data: dataTotal, borderColor: '#1a6edb', backgroundColor: 'rgba(26,110,219,0.07)', fill: true, tension: 0.4, pointRadius: 3, pointBackgroundColor: '#1a6edb', borderWidth: 2 },
+          { label: 'Capital invertido', data: dataInvertido, borderColor: '#1a9e6e', borderDash: [5,4], backgroundColor: 'transparent', fill: false, tension: 0, pointRadius: 2, pointBackgroundColor: '#1a9e6e', borderWidth: 1.5 },
+          { label: 'Meta', data: metaLine, borderColor: '#d94040', borderDash: [3,3], backgroundColor: 'transparent', fill: false, pointRadius: 0, borderWidth: 1.5 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmtFull(ctx.parsed.y) } }
+        },
+        scales: {
+          x: { grid: { color: gridColor }, ticks: { font: { size: 11 }, color: tickColor, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+          y: { grid: { color: gridColor }, ticks: { font: { size: 11 }, color: tickColor, callback: v => fmtShort(v) } }
+        }
+      }
+    });
+  }
+}
+
+update();
+</script>
+</body>
+</html>
